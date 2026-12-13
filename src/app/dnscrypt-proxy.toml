@@ -1,0 +1,18 @@
+# dnscrypt-proxy as install sets it up when the provider's DNS lies and Windows' own DNS over HTTPS (Windows 11) is
+# missing or does not help: a local DNS server that asks Cloudflare, then Google, over HTTPS. The stamps are the
+# official ones from DNSCrypt's public-resolvers list, with the servers' addresses, so no DNS is needed to reach them.
+listen_addresses = ['127.0.0.1:53', '[::1]:53']
+server_names = ['cloudflare', 'google']
+ipv6_servers = false
+dnscrypt_servers = false
+doh_servers = true
+require_nolog = false
+require_nofilter = false
+bootstrap_resolvers = ['1.1.1.1:53']
+cache = true
+
+[static]
+  [static.'cloudflare']
+  stamp = 'sdns://AgcAAAAAAAAABzEuMC4wLjEAEmRucy5jbG91ZGZsYXJlLmNvbQovZG5zLXF1ZXJ5'
+  [static.'google']
+  stamp = 'sdns://AgUAAAAAAAAABzguOC44LjggalBisNF41VbxY7E7Gw8ZQ10CWIKRzHVYnf7m6xHI1cMHOC44LjguOAovZG5zLXF1ZXJ5'

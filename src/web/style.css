@@ -1,0 +1,107 @@
+/* the start screen's base rules */
+@font-face { font-family: "Geist Mono"; font-weight: 400; font-display: swap; src: url(__GEISTMONO__) format("woff2"); }
+:root {
+  --red: #e34671;
+  --yellow: #f1b467;
+}
+html, body { height: 100%; margin: 0; background: var(--chrome); color: var(--fg); font: 13px/1.4 var(--sans); overflow: hidden; user-select: text; -webkit-font-smoothing: antialiased; }
+html { background: #050505; }
+
+#toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 34px; max-width: 46vw; flex-direction: column-reverse; z-index: 30; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; max-width: 420px; padding: 10px 8px 10px 12px; background: var(--menu-bg); border: 1px solid var(--focus); border-radius: 6px; box-shadow: var(--shadow); font-size: 12.5px; animation: toast-in .18s ease-out; transition: opacity .25s, transform .25s; }
+.toast span { flex: 1; word-break: break-word; }
+.toast.out { opacity: 0; transform: translateX(16px); }
+.toast span { user-select: text; cursor: text; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+#mf { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; padding: 64px 24px; overflow-y: auto; overscroll-behavior: contain;
+  background: #050505; color: #fafafa; font: 16px/1.5 "Geist Mono", ui-monospace, monospace; -webkit-font-smoothing: antialiased; }
+#mf[hidden] { display: none; }
+/* the whole window is the background picture (web/bg.jpg), darkened so the words read */
+/* no title bar: the empty space drags the window; minimize and close sit top right in the pages' quiet grey */
+#mf { -webkit-app-region: drag; padding: 24px; }
+#mf button { -webkit-app-region: no-drag; }
+#wc { position: fixed; top: 6px; right: 8px; z-index: 10; display: flex; gap: 2px; -webkit-app-region: no-drag; }
+#wc button { width: 28px; height: 24px; padding: 0; border: 0; background: none; color: #525252; font: 16px/1 "Geist Mono", ui-monospace, monospace; cursor: pointer; transition: color 200ms; }
+#wc button:hover { color: #fafafa; }
+#mf { overflow: hidden; background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), url(__BG__) center / cover no-repeat #050505; }
+#mf ::selection { background: rgba(34, 211, 238, .2); }
+.mf-glow { position: fixed; left: 50%; top: 50%; width: 600px; height: 600px; transform: translate(-50%, -50%); border-radius: 50%; opacity: .03; pointer-events: none;
+  background: radial-gradient(circle, #22d3ee 0%, transparent 70%); }
+.mf-col { position: relative; z-index: 1; width: 100%; max-width: 20rem; margin: auto; }
+.mf-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: none;
+  font: inherit; color: #a3a3a3; text-align: left; cursor: pointer; }
+.mf-l { flex: 1; transition: color 200ms; }
+.mf-line { position: absolute; left: 0; bottom: 8px; width: 0; height: 1px; background: rgba(34, 211, 238, .4); transition: width 300ms ease-out; }
+@media (hover: hover) {
+  .mf-row:not(:disabled):hover .mf-l { color: #fafafa; }
+  .mf-row:not(:disabled):hover .mf-line { width: 100%; }
+}
+/* larp home: install (or a quiet "installed" that does nothing) beside options */
+.mf-pairs { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 64px; }
+.mf-row:disabled { cursor: default; }
+.mf-row.done .mf-l { color: #525252; }
+/* options: back, then a column of rows; "start on launch" is a label with a switch beside it */
+.mf-back { display: flex; align-items: center; gap: 8px; margin: 0 0 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px;
+  color: #525252; cursor: pointer; transition: color 200ms; }
+@media (hover: hover) { .mf-back:hover { color: #fafafa; } }
+.mf-back:focus-visible { outline: 1px solid #22d3ee; outline-offset: 4px; }
+.mf-list { display: flex; flex-direction: column; align-items: flex-start; }
+.opt { display: flex; align-items: center; gap: 20px; padding: 12px 0; color: #a3a3a3; }
+/* a switch, see-through: a pill track faintly tinted green (on) or red (off) over the picture and a frosted knob that
+   glides across; colours fade and the knob eases in and out. The "corner" one (larp itself) sits in the lower right. */
+.tg { --tg-w: 56px; --tg-h: 30px; --tg-k: 24px; position: relative; flex: none; width: var(--tg-w);
+  height: var(--tg-h); margin: 0; padding: 0; border: 1px solid; border-radius: 999px; cursor: pointer; backdrop-filter: blur(8px);
+  transition: background-color 450ms ease, border-color 450ms ease, opacity 200ms; opacity: .85; }
+.tg.on { background: rgba(34, 197, 94, .2); border-color: rgba(34, 197, 94, .45); }
+.tg.off { background: rgba(239, 68, 68, .2); border-color: rgba(239, 68, 68, .45); }
+@media (hover: hover) { .tg:hover { opacity: 1; } }
+.tg-k { position: absolute; top: 2px; left: 2px; width: var(--tg-k); height: var(--tg-k); border-radius: 50%;
+  background: rgba(255, 255, 255, .32); box-shadow: 0 1px 4px rgba(0, 0, 0, .25), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  backdrop-filter: blur(6px); transition: translate 450ms cubic-bezier(.65, 0, .35, 1); }
+.tg.on .tg-k { translate: calc(var(--tg-w) - var(--tg-k) - 6px) 0; }  /* (6px: 1px border and 2px inset, each side) */
+.tg.corner { position: fixed; right: 20px; bottom: 20px; z-index: 2; }
+#toasts { bottom: 72px; }  /* (above the switch) */
+/* the install/uninstall block: its top-left corner at 75, 85 */
+.mf-col { position: fixed; left: 75px; top: 85px; margin: 0; }
+.tg:focus-visible { outline: 1px solid #22d3ee; outline-offset: 4px; }
+.mf-row:focus-visible { outline: 1px solid #22d3ee; outline-offset: 4px; }
+/* home: the block is as wide as its longest row */
+.mf-col:not(.wide) { width: max-content; }
+@media (prefers-reduced-motion: no-preference) {
+  .mf-in { animation: mf-up .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d, 0s); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-in { animation: mf-fade .3s ease-out both; animation-delay: var(--d, 0s); }
+}
+.still .mf-in { animation: none; }
+@keyframes mf-up { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
+@keyframes mf-fade { from { opacity: 0; } to { opacity: 1; } }
+
+body.simple { --chrome: #050505; --editor: #050505; --menu-bg: #0a0a0a; --fg: #fafafa; --fg-dim: #a3a3a3; --fg-faint: #525252;
+  --border: rgba(255, 255, 255, .06); --hover: rgba(255, 255, 255, .04); --active: rgba(255, 255, 255, .07); --input: #0a0a0a; --focus: #262626;
+  --accent: #22d3ee; --accent-hover: #67e8f9; --accent-fg: #050505; --shadow: 0 12px 40px rgba(0, 0, 0, .7);
+  --sans: "Geist Mono", ui-monospace, monospace; --mono: "Geist Mono", ui-monospace, monospace; color-scheme: dark; }
+body.simple ::selection { background: rgba(34, 211, 238, .2); }
+
+/* the one message (larp is on / off): just the words, in the font and colour of "options", 13px */
+body.simple .toast { align-items: center; padding: 4px 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  font: 400 13px/1.5 "Geist Mono", ui-monospace, monospace; color: #a3a3a3; animation: mf-up .4s cubic-bezier(.16, 1, .3, 1) both; }
+/* the message leaves exactly the way it came, played backwards: the entrance (mf-up, .4s, same curve) in reverse.
+   (a copy of mf-up under another name, so it starts fresh; transform: none drops the old sideways exit) */
+body.simple .toast.out { transform: none; transition: none; animation: mf-up-back .4s cubic-bezier(.16, 1, .3, 1) reverse both; }
+@keyframes mf-up-back { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
+/* the hover hint, drawn like the Windows one (dark box, thin light border, Segoe UI 12px) but after 300ms */
+#tip { position: fixed; z-index: 40; max-width: 380px; padding: 4px 7px; background: #2b2b2b; border: 1px solid #767676; color: #fff;
+  font: 12px/1.35 "Segoe UI", system-ui, sans-serif; pointer-events: none; }
+#tip[hidden] { display: none; }
+/* nothing on the page can be selected or copied */
+*, *::before, *::after { user-select: none !important; -webkit-user-select: none !important; }
+/* rounded corners: the window is see-through and the page is cut to a 12px-round square (everything in it too) */
+html, body { background: transparent !important; }
+body { clip-path: inset(0 round 12px); }
+/* the thin light edge Windows drew around the window before it was see-through, now following the round corners */
+body::after { content: ""; position: fixed; inset: 0; z-index: 100; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; pointer-events: none; }
+/* minimize and close a little bigger (were 28x24 with 16px marks) */
+#wc { top: 4px; right: 6px; }
+#wc button { width: 34px; height: 30px; font-size: 20px; }

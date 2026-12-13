@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One exe, larp.exe in the repository root: the window (WebView2), winws's files and the WebView2 SDK are
+       inside it, gzipped. winws, dnscrypt-proxy and WireGuard come from scripts/fetch-parts.js.
+       Build: dotnet build src -c Release -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>larp</AssemblyName>
+    <RootNamespace>Larp</RootNamespace>
+    <!-- (the UAC prompt shows the title) -->
+    <AssemblyTitle>larp</AssemblyTitle>
+    <Product>larp</Product>
+    <Description>larp</Description>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>app\larp.ico</ApplicationIcon>
+    <ApplicationManifest>app\app.manifest</ApplicationManifest>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Root>$(MSBuildProjectDirectory)\..\</Root>
+    <Packed>$(BaseIntermediateOutputPath)packed\</Packed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="app\*.cs" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Pack Include="web\index.html;web\app.js;web\style.css;web\bg.jpg;web\geistmono.woff2;app\dns.ps1;app\dnscrypt-proxy.toml;app\warp.ps1" />
+    <Pack Include="dnscrypt\dnscrypt-proxy.exe;wireguard\wireguard-amd64-1.1.1.msi" />
+    <Pack Include="winws\winws.exe;winws\WinDivert.dll;winws\WinDivert64.sys;winws\cygwin1.dll" />
+    <Pack Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.Core.dll" />
+    <Pack Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.WinForms.dll" />
+    <Pack Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" />
+  </ItemGroup>
+
+  <UsingTask TaskName="Gzip" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Dir Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Directory.CreateDirectory(Dir);
+        foreach (var f in Files) {
+          if (!File.Exists(f.ItemSpec)) { Log.LogError(f.ItemSpec + " is missing (node scripts/fetch-parts.js)"); continue; }
+          using (var input = File.OpenRead(f.ItemSpec))
+          using (var output = File.Create(Path.Combine(Dir, Path.GetFileName(f.ItemSpec) + ".gz")))
+          using (var gz = new GZipStream(output, CompressionLevel.Optimal)) input.CopyTo(gz);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="PackFiles" BeforeTargets="PrepareForBuild" Inputs="@(Pack)" Outputs="@(Pack->'$(Packed)%(Filename)%(Extension).gz')">
+    <Gzip Files="@(Pack)" Dir="$(Packed)" />
+  </Target>
+
+  <Target Name="EmbedPacked" BeforeTargets="PrepareForBuild" AfterTargets="PackFiles">
+    <ItemGroup>
+      <EmbeddedResource Include="@(Pack->'$(Packed)%(Filename)%(Extension).gz')" LogicalName="%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyToRoot" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(Root)" />
+  </Target>
+</Project>

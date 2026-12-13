@@ -1,0 +1,120 @@
+# Builds larp.exe on a GitHub Windows runner for every "v*" tag and publishes a release with:
+#   - SHA256SUMS.txt, the SHA-256 sum of larp.exe
+#   - licenses.zip, the licenses of the parts inside larp.exe
+#   - a build provenance attestation (public repositories only)
+#   - a SignPath code signature (once SignPath is set up)
+#   - a VirusTotal scan link in the release notes (when the VT_API_KEY secret is set)
+# fetch-parts.js checks winws, dnscrypt-proxy and WireGuard against SHA256SUMS before the build packs them into the exe.
+# Actions are pinned to commit SHAs so a moved tag cannot change what runs.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write       # create the release
+  id-token: write       # sign the attestation
+  attestations: write   # store the attestation
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}  # a step's "if" can read env but not secrets
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      SIGN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Fetch winws, dnscrypt-proxy and WireGuard (checked against SHA256SUMS)
+        working-directory: src
+        run: node scripts/fetch-parts.js
+
+      - name: Build larp.exe
+        working-directory: src
+        run: dotnet build -c Release
+
+      # Code signing through SignPath. It runs once the SIGNPATH_API_TOKEN secret and the SIGNPATH_ORGANIZATION_ID
+      # variable are set; until then releases are unsigned.
+      - name: Upload unsigned larp.exe
+        id: unsigned
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: larp-unsigned
+          path: larp.exe
+
+      - name: Sign larp.exe
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: larp
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Use the signed larp.exe
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          Move-Item signed/larp.exe larp.exe -Force
+          if ((Get-AuthenticodeSignature larp.exe).Status -ne 'Valid') { throw 'larp.exe is not signed' }
+
+      - name: Licenses
+        shell: pwsh
+        run: Compress-Archive -Path src/licenses/*, LICENSE -DestinationPath licenses.zip
+
+      - name: SHA-256 sums
+        shell: pwsh
+        run: |
+          "{0}  {1}" -f (Get-FileHash larp.exe -Algorithm SHA256).Hash.ToLower(), "larp.exe" |
+            Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      # GitHub stores attestations only for public repositories on personal accounts
+      - name: Attest build provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: larp.exe
+
+      - name: Release
+        id: release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: |
+            larp.exe
+            SHA256SUMS.txt
+            licenses.zip
+          fail_on_unmatched_files: true
+          body: |
+            ### İndirme
+            `larp.exe` dosyasını indirin, açın ve **install**'a basın. Windows 10 veya 11 (x64) gerekir.
+
+            ### Doğrulama
+            - SHA-256: `SHA256SUMS.txt` ile `Get-FileHash larp.exe` çıktısını karşılaştırın.
+            - GitHub Actions, larp.exe'yi ${{ github.sha }} commit'inden derledi ([derleme kaydı](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})).
+
+            ${{ env.SIGN == 'true' && 'Ücretsiz kod imzalamayı [SignPath.io](https://signpath.io), sertifikayı [SignPath Foundation](https://signpath.org) sağlar.' || 'larp.exe kod imzalı değil. Bu yüzden SmartScreen ve UAC bilinmeyen yayıncı gösterir.' }}
+
+            `licenses.zip`, larp.exe içindeki üçüncü taraf parçaların lisanslarını içerir.
+
+      - name: VirusTotal scan
+        if: startsWith(github.ref, 'refs/tags/') && env.VT_API_KEY != ''
+        uses: crazy-max/ghaction-virustotal@f1336121fcf007c1be06694d681d6ed959ed2ac4 # v5.1.0
+        with:
+          vt_api_key: ${{ env.VT_API_KEY }}
+          files: larp.exe
+          release_id: ${{ steps.release.outputs.id }}
+          update_release_body: true
+          github_token: ${{ github.token }}

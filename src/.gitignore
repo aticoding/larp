@@ -1,0 +1,10 @@
+bin/
+obj/
+
+# downloaded by node scripts/fetch-parts.js (checked against each folder's SHA256SUMS)
+winws/*
+!winws/SHA256SUMS
+dnscrypt/*
+!dnscrypt/SHA256SUMS
+wireguard/*
+!wireguard/SHA256SUMS
