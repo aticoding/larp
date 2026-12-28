@@ -274,12 +274,19 @@ namespace Larp {
     // autostart: a value in this user's Run key starts the service at sign-in. sc runs inside a headless console so no
     // window flashes, and starting needs no UAC prompt (install gave this user the right). No admin rights are asked.
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    // Task Manager and Settings turn a startup app off here and leave its Run value: an odd first byte means off
+    const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     static readonly string Sys = Path.Combine(Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", "System32");
     static string RunCmd() => $"\"{Path.Combine(Sys, "conhost.exe")}\" --headless \"{Path.Combine(Sys, "sc.exe")}\" start \"{Switched()}\"";
     static readonly string WireGuard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
 
     public static bool Autostart() {
-      using (var key = Registry.CurrentUser.OpenSubKey(RunKey)) return key?.GetValue(Name) != null;
+      using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
+      using (var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey)) {
+        if (run?.GetValue(Name) == null) return false;
+        var flag = approved?.GetValue(Name) as byte[];
+        return flag == null || flag.Length == 0 || (flag[0] & 1) == 0;
+      }
     }
 
     static Result SetAutostart(bool on) {
@@ -289,6 +296,8 @@ namespace Larp {
           if (on) key.SetValue(Name, RunCmd(), RegistryValueKind.String);
           else key.DeleteValue(Name, false);
         }
+        // (without a value there, Windows runs the Run value)
+        using (var key = Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) key?.DeleteValue(Name, false);
       } catch (Exception e) when (e is UnauthorizedAccessException || e is IOException || e is System.Security.SecurityException) {
         if (Autostart() != on) return new Result(false, "autostart could not change");
       }
