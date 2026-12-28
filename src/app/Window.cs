@@ -84,6 +84,7 @@ namespace Larp {
     async void Start() {
       try {
         Directory.CreateDirectory(Service.AppDir);
+        Service.RefreshAutostart();
         var loader = Path.Combine(Service.AppDir, "WebView2Loader.dll");
         var bytes = Program.Bytes("WebView2Loader.dll");
         if (!File.Exists(loader) || !File.ReadAllBytes(loader).SequenceEqual(bytes)) File.WriteAllBytes(loader, bytes);

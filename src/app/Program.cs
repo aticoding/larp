@@ -1,5 +1,6 @@
 // larp.exe opens the window. Started as admin with "--run <file.cmd>", it runs install's or uninstall's .cmd hidden
-// instead, so the UAC prompt says "larp". The WebView2 SDK and the winws files are gzipped inside the exe (larp.csproj).
+// instead, so the UAC prompt says "larp". With "--start" it only starts the service (start on launch).
+// The WebView2 SDK and the winws files are gzipped inside the exe (larp.csproj).
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -14,6 +15,7 @@ namespace Larp {
     [STAThread]
     static int Main(string[] args) {
       if (args.Length == 2 && args[0] == "--run") return RunCmd(args[1]);
+      if (args.Length == 1 && args[0] == "--start") return Service.StartQuietly();
       AppDomain.CurrentDomain.AssemblyResolve += (_, e) => {
         var dll = new AssemblyName(e.Name).Name + ".dll";
         return Has(dll) ? Assembly.Load(Bytes(dll)) : null;

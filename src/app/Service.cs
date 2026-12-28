@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.ServiceProcess;
@@ -205,7 +206,7 @@ namespace Larp {
       try { Directory.Delete(Stage, true); } catch (IOException) { }
       if (!ok) return new Result(false, "permission not given");
       if (!WaitFor(Installed, 5000)) return new Result(false, "install did not finish");
-      if (Autostart()) SetAutostart(true);  // (it may start the other service now)
+      RefreshAutostart();
       var problem = Adapt.Problem(AppDir);
       var off = rivals.Count > 0 ? $" (stopped {string.Join(", ", rivals)})" : "";
       return new Result(true, (problem ?? "larp is installed. it is off.") + off);
@@ -271,13 +272,15 @@ namespace Larp {
       return done;
     }
 
-    // autostart: a value in this user's Run key starts the service at sign-in. sc runs inside a headless console so no
-    // window flashes, and starting needs no UAC prompt (install gave this user the right). No admin rights are asked.
+    // autostart: a value in this user's Run key runs "larp.exe --start" at sign-in, which starts the service without a
+    // window or a UAC prompt (install gave this user the right). It runs a copy of this exe in AppData, so it still works
+    // when the downloaded one is moved, and Windows' list of startup apps shows it as "larp".
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     // Task Manager and Settings turn a startup app off here and leave its Run value: an odd first byte means off
     const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     static readonly string Sys = Path.Combine(Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", "System32");
-    static string RunCmd() => $"\"{Path.Combine(Sys, "conhost.exe")}\" --headless \"{Path.Combine(Sys, "sc.exe")}\" start \"{Switched()}\"";
+    static readonly string StartupExe = Path.Combine(AppDir, "larp.exe");
+    static string RunCmd() => $"\"{StartupExe}\" --start";
     static readonly string WireGuard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
 
     public static bool Autostart() {
@@ -289,15 +292,41 @@ namespace Larp {
       }
     }
 
+    // what "larp.exe --start" does
+    public static int StartQuietly() => Installed() ? Run(Path.Combine(Sys, "sc.exe"), $"start \"{Switched()}\"") : 1;
+
+    static void CopyStartupExe() {
+      var self = Assembly.GetExecutingAssembly().Location;
+      if (self.Equals(StartupExe, StringComparison.OrdinalIgnoreCase)) return;
+      var bytes = File.ReadAllBytes(self);
+      if (File.Exists(StartupExe) && File.ReadAllBytes(StartupExe).SequenceEqual(bytes)) return;
+      Directory.CreateDirectory(AppDir);
+      File.WriteAllBytes(StartupExe, bytes);
+    }
+
+    // when the window opens: a Run value from an older larp (it ran sc.exe through conhost.exe) and the copy become this
+    // version's. Whether Windows runs it stays as it was.
+    public static void RefreshAutostart() {
+      try {
+        using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true)) {
+          if (key?.GetValue(Name) == null || !Installed()) return;
+          CopyStartupExe();
+          key.SetValue(Name, RunCmd(), RegistryValueKind.String);
+        }
+      } catch (Exception e) when (e is UnauthorizedAccessException || e is IOException || e is System.Security.SecurityException) { }
+    }
+
     static Result SetAutostart(bool on) {
       if (on && !Installed()) return new Result(false, "install larp first");
       try {
+        if (on) CopyStartupExe();
         using (var key = Registry.CurrentUser.CreateSubKey(RunKey)) {
           if (on) key.SetValue(Name, RunCmd(), RegistryValueKind.String);
           else key.DeleteValue(Name, false);
         }
         // (without a value there, Windows runs the Run value)
         using (var key = Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) key?.DeleteValue(Name, false);
+        if (!on) File.Delete(StartupExe);
       } catch (Exception e) when (e is UnauthorizedAccessException || e is IOException || e is System.Security.SecurityException) {
         if (Autostart() != on) return new Result(false, "autostart could not change");
       }

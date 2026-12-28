@@ -13,7 +13,7 @@
     <AssemblyTitle>larp</AssemblyTitle>
     <Product>larp</Product>
     <Description>larp</Description>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <ApplicationIcon>app\larp.ico</ApplicationIcon>
     <ApplicationManifest>app\app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
